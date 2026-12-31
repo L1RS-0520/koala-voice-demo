@@ -2,55 +2,80 @@ name: Publish GitHub Pages
 on:
   push:
     branches: [main]
+    paths:
+      - '.github/workflows/pages.yml'
+      - '.github/publish-ready'
   workflow_dispatch:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  decode:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Decode and verify media
-        run: |
-          mkdir -p _site
-          cp index.html _site/index.html
-          touch _site/.nojekyll
-          for f in video-placeholder.mp4 audio-placeholder.mp3 poster.jpg; do
-            base64 --decode "$f.b64" > "_site/$f"
-          done
-          test "$(wc -c < _site/video-placeholder.mp4)" -eq 184309
-          test "$(wc -c < _site/audio-placeholder.mp3)" -eq 40627
-          ls -l _site
-      - name: Store binary media in repository
-        continue-on-error: true
-        run: |
-          cp _site/video-placeholder.mp4 _site/audio-placeholder.mp3 _site/poster.jpg .
-          git add video-placeholder.mp4 audio-placeholder.mp3 poster.jpg
-          if ! git diff --cached --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Add decoded demo media"
-            git push origin HEAD:main
-          fi
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
         with:
-          enablement: true
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-      - name: Deploy GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          ref: main
+      - name: Decode, verify and clean up
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, hashlib, pathlib, subprocess
+
+          p = pathlib.Path
+          files = {
+              "gifts-2026-v4.mp4": (17512265, "3a079bee8bc07bea6cdf6b946a9f417271c3ac0caeebc02616dc7ba9bc86c95b"),
+              "poster-2026-v4.jpg": (79657, "1692f2f1447472b227d03731fd6e7c9187b1e37418177e8cca88e2129216bd37"),
+              "background-cozy.jpg": (107766, "ad8271f0b60d965e48be874a2e2c514808a365a6065bd3ac0d70122478ee8bf5"),
+              "voice-2026.m4a": (206824, "295488b999323b8a6ba7166096d6ee36aaafc08aefb8128df7ed70eaa4e4d98a"),
+          }
+          upload = p(".github/upload-v4")
+
+          def verify(name, data):
+              size, digest = files[name]
+              actual = hashlib.sha256(data).hexdigest()
+              if len(data) != size or actual != digest:
+                  raise SystemExit(f"Verification failed: {name}: {len(data)} bytes, sha256 {actual}")
+              print(f"{name}: {len(data)} bytes, sha256 {actual}")
+
+          if p(".github/publish-ready").exists():
+              for name in files:
+                  if name == "gifts-2026-v4.mp4":
+                      chunks = [upload / f"part-{i:03d}.b64" for i in range(12)]
+                      if sorted(upload.glob("part-*.b64")) != chunks:
+                          raise SystemExit("Unexpected video chunks")
+                  else:
+                      chunks = [upload / f"{name}.b64"]
+                  encoded = b"".join(c.read_bytes() for c in chunks)
+                  data = base64.b64decode(encoded)
+                  verify(name, data)
+                  p(name).write_bytes(data)
+
+              index = (upload / "index.html").read_bytes()
+              if hashlib.sha256(index).hexdigest() != "b89a1cadc71ebe326ebeb8f107630adeb7a02ed0eed1846fab7b658d86b5a84b":
+                  raise SystemExit("Verification failed: index.html")
+              p("index.html").write_bytes(index)
+              p("README.md").write_text(
+                  "# koala-voice-demo\n谨以此片纪念我们的2026\n\nMusic: Disfigure – Blank [NCS Release]\n",
+                  encoding="utf-8",
+              )
+              p(".nojekyll").touch()
+              subprocess.run(["git", "add", "index.html", "README.md", ".nojekyll", *files], check=True)
+              subprocess.run([
+                  "git", "rm", "-r", "--ignore-unmatch", "--",
+                  "video-placeholder.mp4", "audio-placeholder.mp3", "poster.jpg",
+                  "*.b64", ".github/upload-v4", ".github/publish-ready",
+              ], check=True)
+              subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
+              subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], check=True)
+              subprocess.run(["git", "commit", "-m", "Publish 2026 video and voice page"], check=True)
+              subprocess.run(["git", "push", "origin", "HEAD:main"], check=True)
+          else:
+              for name in files:
+                  verify(name, p(name).read_bytes())
+          PY
