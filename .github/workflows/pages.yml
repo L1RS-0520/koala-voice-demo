@@ -29,12 +29,12 @@ jobs:
 
           p = pathlib.Path
           files = {
-              "gifts-2026-v4.mp4": (17512265, "3a079bee8bc07bea6cdf6b946a9f417271c3ac0caeebc02616dc7ba9bc86c95b"),
-              "poster-2026-v4.jpg": (79657, "1692f2f1447472b227d03731fd6e7c9187b1e37418177e8cca88e2129216bd37"),
+              "gifts-2026-v6.mp4": (16024073, "f4287f52777b92e8c6ddf06e2f9cf5749486ac0e70a1eb2d93dfcca9138d6fb5"),
+              "poster-2026-v6.jpg": (80250, "095c987570ee1513421a9c034548e3e80ef63ee65f20cb923d0de5a5b504e308"),
               "background-cozy.jpg": (107766, "ad8271f0b60d965e48be874a2e2c514808a365a6065bd3ac0d70122478ee8bf5"),
               "voice-2026.m4a": (206824, "295488b999323b8a6ba7166096d6ee36aaafc08aefb8128df7ed70eaa4e4d98a"),
           }
-          upload = p(".github/upload-v4")
+          upload = p(".github/upload-v6")
 
           def verify(name, data):
               size, digest = files[name]
@@ -44,36 +44,35 @@ jobs:
               print(f"{name}: {len(data)} bytes, sha256 {actual}")
 
           if p(".github/publish-ready").exists():
-              for name in files:
-                  if name == "gifts-2026-v4.mp4":
-                      chunks = [upload / f"part-{i:03d}.b64" for i in range(12)]
-                      if sorted(upload.glob("part-*.b64")) != chunks:
-                          raise SystemExit("Unexpected video chunks")
-                  else:
-                      chunks = [upload / f"{name}.b64"]
-                  encoded = b"".join(c.read_bytes() for c in chunks)
-                  data = base64.b64decode(encoded)
+              chunks = [upload / f"part-{i:03d}.b64" for i in range(11)]
+              if sorted(upload.glob("part-*.b64")) != chunks:
+                  raise SystemExit("Unexpected video chunks")
+              for name, parts in [
+                  ("gifts-2026-v6.mp4", chunks),
+                  ("poster-2026-v6.jpg", [upload / "poster-2026-v6.jpg.b64"]),
+              ]:
+                  data = base64.b64decode(b"".join(c.read_bytes() for c in parts))
                   verify(name, data)
                   p(name).write_bytes(data)
+              for name in ["background-cozy.jpg", "voice-2026.m4a"]:
+                  verify(name, p(name).read_bytes())
 
               index = (upload / "index.html").read_bytes()
-              if hashlib.sha256(index).hexdigest() != "b89a1cadc71ebe326ebeb8f107630adeb7a02ed0eed1846fab7b658d86b5a84b":
+              if hashlib.sha256(index).hexdigest() != "e9ca45b391b79c6154885c7b9000d557785502de52adebf6fb5fedb590ed12bd":
                   raise SystemExit("Verification failed: index.html")
               p("index.html").write_bytes(index)
-              p("README.md").write_text(
-                  "# koala-voice-demo\n谨以此片纪念我们的2026\n\nMusic: Disfigure – Blank [NCS Release]\n",
-                  encoding="utf-8",
-              )
+              readme = p("README.md").read_text(encoding="utf-8")
+              p("README.md").write_text(readme.replace("Music: Disfigure – Blank [NCS Release]", "音乐：周杰伦《我是如此相信》"), encoding="utf-8")
               p(".nojekyll").touch()
               subprocess.run(["git", "add", "index.html", "README.md", ".nojekyll", *files], check=True)
               subprocess.run([
                   "git", "rm", "-r", "--ignore-unmatch", "--",
-                  "video-placeholder.mp4", "audio-placeholder.mp3", "poster.jpg",
-                  "*.b64", ".github/upload-v4", ".github/publish-ready",
+                  "gifts-2026-v4.mp4", "poster-2026-v4.jpg",
+                  "*.b64", ".github/upload-v4", ".github/upload-v6", ".github/publish-ready",
               ], check=True)
               subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
               subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], check=True)
-              subprocess.run(["git", "commit", "-m", "Publish 2026 video and voice page"], check=True)
+              subprocess.run(["git", "commit", "-m", "Publish 2026 video v6"], check=True)
               subprocess.run(["git", "push", "origin", "HEAD:main"], check=True)
           else:
               for name in files:
