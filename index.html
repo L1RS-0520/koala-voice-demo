@@ -507,6 +507,33 @@ body .progress { display: none; }
 @media (orientation: landscape) {
   .page-bg::before { background-position: 50% 20%; }
 }
+
+/* Video pause / play. */
+.vbar { display: flex; align-items: center; gap: 10px; }
+.vbar .wv { flex: 1 1 auto; min-width: 0; }
+.vpp {
+  flex: 0 0 30px; width: 30px; height: 30px; padding: 0;
+  border: 0; border-radius: 50%; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255,248,239,.18);
+  box-shadow: inset 0 0 0 1px rgba(255,248,239,.35);
+}
+.vpp svg { width: 16px; height: 16px; fill: #fff8ef; }
+.vpp .ic-play { display: none; }
+.vpp.paused .ic-play { display: block; }
+.vpp.paused .ic-pause { display: none; }
+.video-wrap .big-play {
+  position: absolute; left: 50%; top: 50%; width: 72px; height: 72px;
+  margin: -56px 0 0 -36px; border-radius: 50%; pointer-events: none;
+  background: rgba(30,20,18,.45); display: none;
+  align-items: center; justify-content: center;
+}
+.video-wrap.is-paused .big-play { display: flex; }
+.big-play svg { width: 34px; height: 34px; fill: #fff8ef; margin-left: 4px; }
+
+body.on-main .koala-corner {
+  bottom: calc(2px + env(safe-area-inset-bottom)); font-size: 20px;
+}
 </style>
 </head>
 <body>
@@ -544,8 +571,13 @@ body .progress { display: none; }
         playsinline webkit-playsinline="true" x5-playsinline="true"
         x5-video-player-type="h5-page" x5-video-player-fullscreen="false"
         preload="metadata" controlsList="nofullscreen"></video>
+      <div class="big-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></div>
       <div class="vbar">
         <span id="progress" hidden></span>
+        <button class="vpp" id="vpp" type="button" aria-label="暂停视频">
+          <svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+          <svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+        </button>
         <input type="range" id="vseek" min="0" max="1000" step="1" value="0" aria-label="视频进度">
         <div class="time"><span id="vCur">0:00</span><span id="vDur">0:00</span></div>
       </div>
@@ -630,6 +662,29 @@ body .progress { display: none; }
     if (!finished) waiting.hidden = false;
   });
 
+
+
+  new MutationObserver(function () {
+    document.body.classList.toggle("on-main", !main.hidden);
+  }).observe(main, { attributes: true, attributeFilter: ["hidden"] });
+  var vpp = $("vpp"), vwrap = video.parentNode;
+  while (vwrap && !vwrap.classList.contains("video-wrap")) vwrap = vwrap.parentNode;
+  function syncV() {
+    var paused = video.paused && !finished;
+    vpp.classList.toggle("paused", video.paused);
+    vpp.setAttribute("aria-label", video.paused ? "播放视频" : "暂停视频");
+    if (vwrap) vwrap.classList.toggle("is-paused", paused && video.currentTime > 0);
+  }
+  function toggleV() {
+    if (finished) return;
+    if (video.paused) { var r = video.play(); if (r && r.catch) r.catch(function () {}); }
+    else video.pause();
+  }
+  vpp.addEventListener("click", toggleV);
+  video.addEventListener("click", toggleV);
+  video.addEventListener("play", syncV);
+  video.addEventListener("pause", syncV);
+  video.addEventListener("ended", syncV);
   var vseek = $("vseek"), vseeking = false;
   function vfmt(t) {
     t = Math.max(0, Math.floor(t || 0));
