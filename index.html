@@ -366,6 +366,13 @@ body .video-wrap { transition: opacity .9s ease, visibility .9s; }
   min-height: 56px; padding: 14px 36px; font-size: 18px;
   box-shadow: 0 0 0 8px rgba(255,248,239,.18), 0 10px 30px rgba(0,0,0,.3);
 }
+
+/* End screen hint text above the button. */
+.main.done .voice-hint {
+  display: block; margin: 0 0 18px; font-size: 18px;
+  color: #fff8ef; letter-spacing: .06em;
+  text-shadow: 0 1px 3px rgba(20,12,10,.9), 0 1px 10px rgba(20,12,10,.7);
+}
 </style>
 </head>
 <body>
@@ -410,7 +417,7 @@ body .video-wrap { transition: opacity .9s ease, visibility .9s; }
       <p class="waiting" id="waiting">视频结束后，还有一段声音想送给你</p>
       <button class="voice retry" id="retry" type="button" hidden>点击播放视频</button>
       <div class="voice-content" id="voiceContent" hidden>
-        <p class="voice-hint" id="voiceHint" aria-live="polite">还有一句话，想亲口说给你听</p>
+        <p class="voice-hint" id="voiceHint" aria-live="polite">咳咳，还有一段小语音～</p>
         <button class="voice" id="voice" type="button" aria-pressed="false">
           <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
           <span id="voiceText">播放语音</span>
@@ -522,17 +529,17 @@ body .video-wrap { transition: opacity .9s ease, visibility .9s; }
 
   audio.addEventListener("play", function () {
     setVoice("暂停播放", true);
-    $("voiceHint").textContent = "正在播放示例音频，再点一次可暂停";
+    $("voiceHint").textContent = "咳咳，还有一段小语音～";
   });
   audio.addEventListener("pause", function () {
     if (!audio.ended) {
       setVoice("继续播放", false);
-      $("voiceHint").textContent = "已暂停，点击继续聆听";
+      $("voiceHint").textContent = "咳咳，还有一段小语音～";
     }
   });
   audio.addEventListener("ended", function () {
     setVoice("重新播放", false);
-    $("voiceHint").textContent = "愿温柔常伴你左右";
+    $("voiceHint").textContent = "咳咳，还有一段小语音～";
   });
   audio.addEventListener("error", function () {
     if (finished) audioFailed();
