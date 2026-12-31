@@ -414,6 +414,25 @@ body .video-wrap { transition: opacity .9s ease, visibility .9s; }
   width: 16px; height: 16px; border: 0; border-radius: 50%;
   background: #fff8ef; box-shadow: 0 1px 6px rgba(0,0,0,.4);
 }
+#vseek {
+  -webkit-appearance: none; appearance: none; width: 100%;
+  height: 22px; margin: 0; background: transparent; cursor: pointer;
+  --p: 0%;
+}
+#vseek::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, #fff8ef var(--p), rgba(255,248,239,.3) var(--p));
+}
+#vseek::-moz-range-track { height: 5px; border-radius: 3px; background: rgba(255,248,239,.3); }
+#vseek::-moz-range-progress { height: 5px; border-radius: 3px; background: #fff8ef; }
+#vseek::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5.5px;
+  border-radius: 50%; background: #fff8ef; box-shadow: 0 1px 6px rgba(0,0,0,.4);
+}
+#vseek::-moz-range-thumb {
+  width: 16px; height: 16px; border: 0; border-radius: 50%;
+  background: #fff8ef; box-shadow: 0 1px 6px rgba(0,0,0,.4);
+}
 .time {
   display: flex; justify-content: space-between; margin-top: 2px;
   font-size: 11px; color: #fff8ef; opacity: .85;
@@ -436,6 +455,39 @@ body .main.done .voice.play-btn {
   flex: 0 0 56px; width: 56px; min-width: 56px; max-width: 56px;
   height: 56px; padding: 0;
 }
+
+/* Draggable video progress bar. */
+body video { height: calc(100% - 40px); }
+body .progress { display: none; }
+.vbar {
+  position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+  width: min(100% - 24px, calc((100vh - 60px) * 540 / 986));
+  width: min(100% - 24px, calc((100dvh - 60px) * 540 / 986));
+  height: 38px;
+}
+.vbar .time { margin-top: -2px; }
+
+/* Waveform-style draggable bars (no time labels). */
+.time { display: none !important; }
+.wv { position: relative; width: 100%; height: 30px; }
+.wv .bars {
+  position: absolute; inset: 0; display: flex;
+  align-items: center; justify-content: space-between;
+  pointer-events: none;
+}
+.wv .bars i {
+  display: block; width: 3px; border-radius: 2px;
+  background: rgba(255,248,239,.32);
+}
+.wv .bars.on { clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0); }
+.wv .bars.on i { background: #fff8ef; box-shadow: 0 0 6px rgba(255,248,239,.5); }
+.wv input[type=range] {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  margin: 0; opacity: 0; cursor: pointer; touch-action: none;
+}
+.vbar { height: 34px; bottom: 2px; }
+.vbar .wv { height: 28px; }
+.vbar .wv .bars i { width: 2px; }
 </style>
 </head>
 <body>
@@ -474,7 +526,11 @@ body .main.done .voice.play-btn {
         playsinline webkit-playsinline="true" x5-playsinline="true"
         x5-video-player-type="h5-page" x5-video-player-fullscreen="false"
         preload="metadata" controlsList="nofullscreen"></video>
-      <div class="progress" aria-hidden="true"><span id="progress"></span></div>
+      <div class="vbar">
+        <span id="progress" hidden></span>
+        <input type="range" id="vseek" min="0" max="1000" step="1" value="0" aria-label="视频进度">
+        <div class="time"><span id="vCur">0:00</span><span id="vDur">0:00</span></div>
+      </div>
     </div>
     <div class="voice-area">
       <p class="waiting" id="waiting">视频结束后，还有一段声音想送给你</p>
@@ -556,6 +612,32 @@ body .main.done .voice.play-btn {
     if (!finished) waiting.hidden = false;
   });
 
+  var vseek = $("vseek"), vseeking = false;
+  function vfmt(t) {
+    t = Math.max(0, Math.floor(t || 0));
+    return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2);
+  }
+  function paintV() {
+    var d = video.duration;
+    if (!d || !isFinite(d)) return;
+    if (!vseeking) vseek.value = Math.round(video.currentTime / d * 1000);
+    vseek.style.setProperty("--p", (vseek.value / 10) + "%");
+    $("vCur").textContent = vfmt(vseeking ? vseek.value / 1000 * d : video.currentTime);
+    $("vDur").textContent = vfmt(d);
+  }
+  video.addEventListener("loadedmetadata", paintV);
+  video.addEventListener("durationchange", paintV);
+  video.addEventListener("timeupdate", paintV);
+  vseek.addEventListener("input", function () { vseeking = true; paintV(); });
+  vseek.addEventListener("change", function () {
+    var d = video.duration;
+    if (d && isFinite(d)) {
+      video.currentTime = Math.min(vseek.value / 1000 * d, d - 0.05);
+    }
+    vseeking = false;
+    paintV();
+  });
+
   video.addEventListener("timeupdate", function () {
     if (video.duration) {
       $("progress").style.width = (video.currentTime / video.duration * 100) + "%";
@@ -576,6 +658,33 @@ body .main.done .voice.play-btn {
     showVideoRetry();
   });
 
+
+  function buildWave(input, peaks) {
+    var wv = document.createElement("div");
+    wv.className = "wv";
+    input.parentNode.insertBefore(wv, input);
+    ["bars", "bars on"].forEach(function (c) {
+      var b = document.createElement("div");
+      b.className = c;
+      peaks.forEach(function (h) {
+        var i = document.createElement("i");
+        i.style.height = Math.round(h * 100) + "%";
+        b.appendChild(i);
+      });
+      wv.appendChild(b);
+    });
+    wv.appendChild(input);
+    input.addEventListener("input", function () {
+      wv.style.setProperty("--p", (input.value / 10) + "%");
+    });
+    return wv;
+  }
+  var aWave = buildWave($("seek"), [0.65,0.64,0.6,0.59,0.65,0.61,0.6,0.74,0.75,1.0,0.74,0.66,0.64,0.67,0.71,0.7,0.52,0.96,0.82,0.66,0.73,0.57,0.2,0.8,0.8,0.79,0.66,0.64,0.74,0.74,0.68,0.81,0.67,0.69,0.48,0.69,0.73,0.62,0.52,0.19]);
+  var vWave = buildWave($("vseek"), [0.2,0.2,0.22,0.25,0.27,0.26,0.24,0.24,0.22,0.26,0.25,0.22,0.26,0.25,0.26,0.27,0.25,0.26,0.25,0.25,0.25,0.25,0.27,0.25,0.26,0.26,0.27,0.31,0.37,0.43,0.45,0.47,0.47,0.47,0.5,0.49,0.53,0.47,0.53,0.56,0.61,0.62,0.65,0.58,0.71,0.74,0.81,1.0,0.96,0.88,0.94,0.93,0.92,0.95,0.57,0.25]);
+  setInterval(function () {
+    aWave.style.setProperty("--p", ($("seek").value / 10) + "%");
+    vWave.style.setProperty("--p", ($("vseek").value / 10) + "%");
+  }, 100);
   var seek = $("seek"), seeking = false;
   function fmt(t) {
     t = Math.max(0, Math.floor(t || 0));
