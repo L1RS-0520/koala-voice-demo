@@ -373,6 +373,69 @@ body .video-wrap { transition: opacity .9s ease, visibility .9s; }
   color: #fff8ef; letter-spacing: .06em;
   text-shadow: 0 1px 3px rgba(20,12,10,.9), 0 1px 10px rgba(20,12,10,.7);
 }
+
+/* Audio player: round play key + draggable progress bar. */
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.main.done .player {
+  display: flex; align-items: center; gap: 14px;
+  width: min(86vw, 340px); margin: 0 auto;
+  padding: 12px 18px 10px 12px; border-radius: 999px;
+  background: rgba(255, 247, 243, .16);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px rgba(0,0,0,.25), inset 0 0 0 1px rgba(255,248,239,.25);
+}
+.main.done .voice.play-btn {
+  flex: 0 0 auto; width: 56px; height: 56px; min-height: 0;
+  padding: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 0 6px rgba(255,248,239,.16), 0 6px 18px rgba(0,0,0,.3);
+}
+.play-btn svg { width: 26px; height: 26px; fill: #fff8ef; }
+.play-btn .ic-pause { display: none; }
+.play-btn.playing .ic-play { display: none; }
+.play-btn.playing .ic-pause { display: block; }
+.seek-wrap { flex: 1 1 auto; min-width: 0; }
+#seek {
+  -webkit-appearance: none; appearance: none; width: 100%;
+  height: 22px; margin: 0; background: transparent; cursor: pointer;
+  --p: 0%;
+}
+#seek::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, #fff8ef var(--p), rgba(255,248,239,.3) var(--p));
+}
+#seek::-moz-range-track { height: 5px; border-radius: 3px; background: rgba(255,248,239,.3); }
+#seek::-moz-range-progress { height: 5px; border-radius: 3px; background: #fff8ef; }
+#seek::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5.5px;
+  border-radius: 50%; background: #fff8ef; box-shadow: 0 1px 6px rgba(0,0,0,.4);
+}
+#seek::-moz-range-thumb {
+  width: 16px; height: 16px; border: 0; border-radius: 50%;
+  background: #fff8ef; box-shadow: 0 1px 6px rgba(0,0,0,.4);
+}
+.time {
+  display: flex; justify-content: space-between; margin-top: 2px;
+  font-size: 11px; color: #fff8ef; opacity: .85;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgba(20,12,10,.8);
+}
+
+.home-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 22px auto 0; padding: 8px 18px; border-radius: 999px;
+  border: 1px solid rgba(255,248,239,.45); background: rgba(255,248,239,.1);
+  color: #fff8ef; font-size: 14px; letter-spacing: .05em; cursor: pointer;
+  text-shadow: 0 1px 3px rgba(20,12,10,.8);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.home-btn svg { width: 16px; height: 16px; fill: currentColor; }
+.voice-content { text-align: center; }
+
+body .main.done .voice.play-btn {
+  flex: 0 0 56px; width: 56px; min-width: 56px; max-width: 56px;
+  height: 56px; padding: 0;
+}
 </style>
 </head>
 <body>
@@ -418,9 +481,21 @@ body .video-wrap { transition: opacity .9s ease, visibility .9s; }
       <button class="voice retry" id="retry" type="button" hidden>点击播放视频</button>
       <div class="voice-content" id="voiceContent" hidden>
         <p class="voice-hint" id="voiceHint" aria-live="polite">咳咳，还有一段小语音～</p>
-        <button class="voice" id="voice" type="button" aria-pressed="false">
-          <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-          <span id="voiceText">播放语音</span>
+        <div class="player">
+          <button class="voice play-btn" id="voice" type="button"
+            aria-pressed="false" aria-label="播放语音">
+            <svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+            <svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+            <span id="voiceText" class="sr">播放语音</span>
+          </button>
+          <div class="seek-wrap">
+            <input type="range" id="seek" min="0" max="1000" step="1" value="0" aria-label="播放进度">
+            <div class="time"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+          </div>
+        </div>
+        <button class="home-btn" id="home" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>
+          回到开头
         </button>
       </div>
     </div>
@@ -501,8 +576,35 @@ body .video-wrap { transition: opacity .9s ease, visibility .9s; }
     showVideoRetry();
   });
 
+  var seek = $("seek"), seeking = false;
+  function fmt(t) {
+    t = Math.max(0, Math.floor(t || 0));
+    return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2);
+  }
+  function paintSeek() {
+    var d = audio.duration;
+    if (!d || !isFinite(d)) return;
+    if (!seeking) seek.value = Math.round(audio.currentTime / d * 1000);
+    seek.style.setProperty("--p", (seek.value / 10) + "%");
+    $("tCur").textContent = fmt(seeking ? seek.value / 1000 * d : audio.currentTime);
+    $("tDur").textContent = fmt(d);
+  }
+  audio.addEventListener("loadedmetadata", paintSeek);
+  audio.addEventListener("durationchange", paintSeek);
+  audio.addEventListener("timeupdate", paintSeek);
+  seek.addEventListener("input", function () {
+    seeking = true;
+    paintSeek();
+  });
+  seek.addEventListener("change", function () {
+    var d = audio.duration;
+    if (d && isFinite(d)) audio.currentTime = seek.value / 1000 * d;
+    seeking = false;
+    paintSeek();
+  });
   function setVoice(text, playing) {
     voiceText.textContent = text;
+    voice.setAttribute("aria-label", text);
     voice.classList.toggle("playing", playing);
     voice.setAttribute("aria-pressed", playing ? "true" : "false");
   }
@@ -541,6 +643,25 @@ body .video-wrap { transition: opacity .9s ease, visibility .9s; }
     setVoice("重新播放", false);
     $("voiceHint").textContent = "咳咳，还有一段小语音～";
   });
+  $("home").addEventListener("click", function () {
+    audio.pause();
+    try { audio.currentTime = 0; } catch (e) {}
+    video.pause();
+    try { video.currentTime = 0; } catch (e) {}
+    finished = false;
+    setVoice("播放语音", false);
+    $("progress").style.width = "0%";
+    $("voiceContent").hidden = true;
+    main.classList.remove("done");
+    main.hidden = true;
+    cover.hidden = false;
+    cover.removeAttribute("aria-hidden");
+    void cover.offsetWidth;
+    cover.classList.remove("leaving");
+    open.disabled = false;
+    window.scrollTo(0, 0);
+  });
+
   audio.addEventListener("error", function () {
     if (finished) audioFailed();
   });
