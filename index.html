@@ -557,7 +557,7 @@ body.on-main .koala-corner {
 </svg>
   <h1>江叙叙，新年快乐！</h1>
   <button class="open" id="open" type="button">点击开启</button>
-  <p class="notice">建议打开手机声音，获得更好的体验<br>Music: Disfigure – Blank [NCS Release]</p>
+  <p class="notice">建议打开手机声音，获得更好的体验<br>音乐：周杰伦《我是如此相信》</p>
 </section>
 
 <main class="main" id="main" hidden>
@@ -567,7 +567,7 @@ body.on-main .koala-corner {
     <p class="sub" id="subtitle">愿这一小段时光，让你感到温暖</p>
     <div class="video-wrap">
       <!-- 正式视频：gifts-2026-v4.mp4 -->
-      <video id="video" width="540" height="986" src="gifts-2026-v4.mp4" poster="poster-2026-v4.jpg"
+      <video id="video" width="540" height="986" src="gifts-2026-v6.mp4" poster="poster-2026-v6.jpg"
         playsinline webkit-playsinline="true" x5-playsinline="true"
         x5-video-player-type="h5-page" x5-video-player-fullscreen="false"
         preload="metadata" controlsList="nofullscreen"></video>
@@ -606,7 +606,7 @@ body.on-main .koala-corner {
       </div>
     </div>
   </div>
-  <p class="footer">Music: Disfigure – Blank [NCS Release]</p>
+  <p class="footer">音乐：周杰伦《我是如此相信》</p>
   <audio id="audio" src="voice-2026.m4a" preload="auto"></audio>
 </main>
 
@@ -753,7 +753,7 @@ body.on-main .koala-corner {
     return wv;
   }
   var aWave = buildWave($("seek"), [0.65,0.64,0.6,0.59,0.65,0.61,0.6,0.74,0.75,1.0,0.74,0.66,0.64,0.67,0.71,0.7,0.52,0.96,0.82,0.66,0.73,0.57,0.2,0.8,0.8,0.79,0.66,0.64,0.74,0.74,0.68,0.81,0.67,0.69,0.48,0.69,0.73,0.62,0.52,0.19]);
-  var vWave = buildWave($("vseek"), [0.2,0.2,0.22,0.25,0.27,0.26,0.24,0.24,0.22,0.26,0.25,0.22,0.26,0.25,0.26,0.27,0.25,0.26,0.25,0.25,0.25,0.25,0.27,0.25,0.26,0.26,0.27,0.31,0.37,0.43,0.45,0.47,0.47,0.47,0.5,0.49,0.53,0.47,0.53,0.56,0.61,0.62,0.65,0.58,0.71,0.74,0.81,1.0,0.96,0.88,0.94,0.93,0.92,0.95,0.57,0.25]);
+  var vWave = buildWave($("vseek"), [0.2,0.21,0.22,0.22,0.22,0.23,0.25,0.29,0.37,0.4,0.42,0.41,0.38,0.43,0.47,0.54,0.56,0.57,0.52,0.58,0.58,0.59,0.54,0.65,0.61,0.44,0.27,0.28,0.27,0.29,0.3,0.32,0.54,0.65,0.54,0.62,0.64,0.6,0.61,0.56,0.64,0.63,0.62,0.59,0.65,0.66,0.64,0.77,1.0,0.85,0.74,0.91,0.9,0.79,0.63,0.38]);
   setInterval(function () {
     aWave.style.setProperty("--p", ($("seek").value / 10) + "%");
     vWave.style.setProperty("--p", ($("vseek").value / 10) + "%");
