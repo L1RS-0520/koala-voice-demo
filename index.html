@@ -490,10 +490,28 @@ body .progress { display: none; }
 .vbar .wv .bars i { width: 2px; }
 
 .cover h1 { margin-bottom: 30px; }
+
+.koala-corner {
+  position: fixed; right: calc(28px + env(safe-area-inset-right));
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  z-index: 50; font-size: 26px; line-height: 1;
+  pointer-events: none; user-select: none;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,.35));
+  animation: koalaBob 3s ease-in-out infinite;
+}
+@keyframes koalaBob {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-4px) rotate(4deg); }
+}
+
+@media (orientation: landscape) {
+  .page-bg::before { background-position: 50% 20%; }
+}
 </style>
 </head>
 <body>
 <div class="page-bg" aria-hidden="true"></div>
+<div class="koala-corner" aria-hidden="true">🐨</div>
 <div class="decor" aria-hidden="true">
   <div class="orb one"></div><div class="orb two"></div>
   <span class="spark" style="top:12%;left:18%">✦</span>
